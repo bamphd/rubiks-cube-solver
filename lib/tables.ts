@@ -215,6 +215,8 @@ export interface Tables {
   sliceFlip: Uint8Array;
   sliceURFtoDLFParity: Uint8Array;
   sliceURtoDFParity: Uint8Array;
+  twistFlip: Uint8Array;
+  sliceMove: Int32Array;
 }
 
 function moveTable(corners: boolean, coord: Coord, size: number): Int32Array {
@@ -289,6 +291,29 @@ export function initTables(): Tables {
   }
 
   const all = Array.from({ length: 18 }, (_, m) => m);
+  // Joint (flip, twist) distance over all 18 moves: strengthens the phase-1 bound
+  // beyond max(sliceFlip, sliceTwist). Queue BFS (the naive depth scan is too slow here).
+  const twistFlip = new Uint8Array(N_FLIP * N_TWIST).fill(255);
+  twistFlip[0] = 0;
+  {
+    const queue = new Int32Array(N_FLIP * N_TWIST);
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = 0;
+    while (head < tail) {
+      const i = queue[head++];
+      const d = twistFlip[i] + 1;
+      const fl = (i / N_TWIST) | 0;
+      const tw = i % N_TWIST;
+      for (let m = 0; m < 18; m++) {
+        const j = flip[fl * 18 + m] * N_TWIST + twist[tw * 18 + m];
+        if (twistFlip[j] === 255) {
+          twistFlip[j] = d;
+          queue[tail++] = j;
+        }
+      }
+    }
+  }
   const sliceTwist = pruningTable(N_SLICE1 * N_TWIST, all, (i, m) => {
     const slice = i % N_SLICE1;
     const tw = (i / N_SLICE1) | 0;
@@ -311,6 +336,11 @@ export function initTables(): Tables {
     const c = (i / 2 / N_SLICE2) | 0;
     return (URtoDF[c * 18 + m] * N_SLICE2 + FRtoBR[slice * 18 + m]) * 2 + PARITY_MOVE[parity][m];
   });
-  cached = { twist, flip, FRtoBR, URFtoDLF, URtoDF, URtoUL, UBtoDF, merge, sliceTwist, sliceFlip, sliceURFtoDLFParity, sliceURtoDFParity };
+  // Slice-coordinate transitions (495 x 18), precomputed so the search never divides.
+  const sliceMove = new Int32Array(N_SLICE1 * 18);
+  for (let s = 0; s < N_SLICE1; s++) {
+    for (let m = 0; m < 18; m++) sliceMove[s * 18 + m] = (FRtoBR[s * 24 * 18 + m] / 24) | 0;
+  }
+  cached = { twist, flip, FRtoBR, URFtoDLF, URtoDF, URtoUL, UBtoDF, merge, sliceTwist, sliceFlip, sliceURFtoDLFParity, sliceURtoDFParity, twistFlip, sliceMove };
   return cached;
 }

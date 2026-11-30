@@ -7,10 +7,11 @@ import { Cube, moveName } from './lib/cube.ts';
 import { solveCube } from './lib/solver.ts';
 import { initTables } from './lib/tables.ts';
 
-// Search nodes per cube. Final tuning (2026-11-30 bench, ordered-DFS two-phase):
-// 3M nodes/cube = practice 692.9 (18.90 mean moves), 15.7 s search + 1.6 s table init
-// for 10 cubes locally — inside the 20 s target with >3x margin under the 60 s wall.
-// 10M nodes scored only ~+4 on practice but needs ~53 s/10 cubes: rejected.
+// Search nodes per cube. Final tuning (2026-11-30 bench, two-phase + joint flip/twist
+// pruning table): 3M nodes/cube = practice 699.4 (18.80 mean moves), gen30 736.8
+// (18.37), ~22 s search + ~2.5 s table init for 10 cubes locally — inside the 25 s
+// target with margin under the 60 s wall. Larger budgets measured flat (+40 pts at
+// 12M nodes but ~90 s/10 cubes): rejected.
 const NODE_BUDGET = 3_000_000;
 // Deterministic escalation only if a cube finds nothing within NODE_BUDGET (never seen in bench:
 // all 40 bench cubes solved). Node-budgeted like the main search, so runs stay byte-identical.

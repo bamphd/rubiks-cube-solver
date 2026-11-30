@@ -17,6 +17,7 @@ import {
   NEXT2,
   N_SLICE1,
   N_SLICE2,
+  N_TWIST,
   PARITY_MOVE,
   cornerParity,
   initTables,
@@ -52,13 +53,32 @@ function search(T: Tables, cube: Cube, nodeBudget: number): SolveResult {
   const urtoul0 = COORD.URtoUL.get(cube);
   const ubtodf0 = COORD.UBtoDF.get(cube);
 
-  const dist1 = (flip: number, twist: number, slice: number): number =>
-    Math.max(T.sliceFlip[N_SLICE1 * flip + slice], T.sliceTwist[N_SLICE1 * twist + slice]);
-  const dist2 = (urtodf: number, urftodlf: number, frtobr: number, parity: number): number =>
-    Math.max(
-      T.sliceURtoDFParity[(N_SLICE2 * urtodf + frtobr) * 2 + parity],
-      T.sliceURFtoDLFParity[(N_SLICE2 * urftodlf + frtobr) * 2 + parity],
-    );
+  const tFlip = T.flip;
+  const tTwist = T.twist;
+  const tFRtoBR = T.FRtoBR;
+  const tURFtoDLF = T.URFtoDLF;
+  const tURtoDF = T.URtoDF;
+  const tURtoUL = T.URtoUL;
+  const tUBtoDF = T.UBtoDF;
+  const tSliceFlip = T.sliceFlip;
+  const tSliceTwist = T.sliceTwist;
+  const tTwistFlip = T.twistFlip;
+  const tSliceURtoDFParity = T.sliceURtoDFParity;
+  const tSliceURFtoDLFParity = T.sliceURFtoDLFParity;
+  const tSliceMove = T.sliceMove;
+  const dist1 = (flip: number, twist: number, slice: number): number => {
+    let h = tSliceFlip[N_SLICE1 * flip + slice];
+    const a = tSliceTwist[N_SLICE1 * twist + slice];
+    if (a > h) h = a;
+    const b = tTwistFlip[flip * N_TWIST + twist];
+    if (b > h) h = b;
+    return h;
+  };
+  const dist2 = (urtodf: number, urftodlf: number, frtobr: number, parity: number): number => {
+    const a = tSliceURtoDFParity[(N_SLICE2 * urtodf + frtobr) * 2 + parity];
+    const b = tSliceURFtoDLFParity[(N_SLICE2 * urftodlf + frtobr) * 2 + parity];
+    return a > b ? a : b;
+  };
 
   const path = new Int8Array(64);
   const candM: Int8Array[] = Array.from({ length: 64 }, () => new Int8Array(18));
@@ -133,9 +153,9 @@ function search(T: Tables, cube: Cube, nodeBudget: number): SolveResult {
     let n = 0;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
-      const na = T.URtoDF[urtodf * 18 + m];
-      const nb = T.URFtoDLF[urftodlf * 18 + m];
-      const nc = T.FRtoBR[frtobr * 18 + m];
+      const na = tURtoDF[urtodf * 18 + m];
+      const nb = tURFtoDLF[urftodlf * 18 + m];
+      const nc = tFRtoBR[frtobr * 18 + m];
       const nd = PARITY_MOVE[parity][m];
       const h = dist2(na, nb, nc, nd);
       if (h <= togo - 1) {
@@ -165,11 +185,11 @@ function search(T: Tables, cube: Cube, nodeBudget: number): SolveResult {
     let ubtodf = ubtodf0;
     for (let i = 0; i < d1; i++) {
       const m = path[i];
-      urftodlf = T.URFtoDLF[urftodlf * 18 + m];
-      frtobr = T.FRtoBR[frtobr * 18 + m];
+      urftodlf = tURFtoDLF[urftodlf * 18 + m];
+      frtobr = tFRtoBR[frtobr * 18 + m];
       parity = PARITY_MOVE[parity][m];
-      urtoul = T.URtoUL[urtoul * 18 + m];
-      ubtodf = T.UBtoDF[ubtodf * 18 + m];
+      urtoul = tURtoUL[urtoul * 18 + m];
+      ubtodf = tUBtoDF[ubtodf * 18 + m];
     }
     const urtodf = T.merge[urtoul * 336 + ubtodf];
     if (urtodf < 0) return;
@@ -201,12 +221,13 @@ function search(T: Tables, cube: Cube, nodeBudget: number): SolveResult {
     const A = candA[depth];
     const B = candB[depth];
     const C = candC[depth];
+    const D = candD[depth];
     let n = 0;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
-      const nf = T.flip[flip * 18 + m];
-      const nt = T.twist[twist * 18 + m];
-      const ns = (T.FRtoBR[slice * 24 * 18 + m] / 24) | 0;
+      const nf = tFlip[flip * 18 + m];
+      const nt = tTwist[twist * 18 + m];
+      const ns = tSliceMove[slice * 18 + m];
       const h = dist1(nf, nt, ns);
       if (h <= togo - 1) {
         M[n] = m;
